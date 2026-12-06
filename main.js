@@ -120,7 +120,7 @@ client.on('interactionCreate', async(interaction) => {
                 console.log(userDiscordId)
                 
                 if(targetuserData.data.length === 0) {
-                    return await interaction.editReply("User doesn't exist, please enter a valid username. (Check spelling")
+                    return await interaction.editReply("User doesn't exist, please enter a valid username. (Check spelling)")
                 }
                 
                 const targetUserid = [targetuserData.data[0].id]
