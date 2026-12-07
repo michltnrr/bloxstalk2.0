@@ -129,7 +129,11 @@ client.on('interactionCreate', async(interaction) => {
                 
                 //get targets presence
                 const targetpresenceData = await getPresence(targetUserid)
+                if(!targetpresenceData?.userPresences?.length) {
+                    return await interaction.editReply('Roblox presence is temporarily unavailable. Please try again later')
+                }
                 const targetPresence = targetpresenceData.userPresences[0].userPresenceType
+                
                 console.log(targetpresenceData)
                 console.log(`target online status number: ${targetPresence}`)
 
@@ -356,22 +360,62 @@ async function userNametoID(username) {
 }
 
 //here userIds is an array, the endpoint expects an array
+let presenceBackoffUntil = 0
+let presenceBackoffMs = 60_000
+const MAX_PRESENCE_BACKOFF = 15 * 60_000
+
 async function getPresence(userIds) {
+    if (Date.now() < presenceBackoffUntil) {
+        return null
+    }
+
     try {
-        const presensceReq = await fetch('https://presence.roblox.com/v1/presence/users', {
+        const presenceReq = await fetch('https://presence.roblox.com/v1/presence/users', {
             method: 'POST',
             headers: {
                 "Content-Type": "application/json",
-                "Cookie" : `.ROBLOXSECURITY=${process.env.ROBLOX_COOKIE}`
+                "Cookie": `.ROBLOXSECURITY=${process.env.ROBLOX_COOKIE}`
             },
             body: JSON.stringify({
-                userIds : userIds
+                userIds: userIds
             })
         })
-        
-        return await presensceReq.json()
+
+        const data = await presenceReq.json()
+
+        const rateLimited = presenceReq.status === 429 ||
+            data?.errors?.some(error => error.code === 7)
+
+        if (rateLimited) {
+            const retryAfter = Number(presenceReq.headers.get('retry-after')) * 1000
+
+            const wait = Math.max(retryAfter || 0, presenceBackoffMs)
+
+            presenceBackoffUntil = Date.now() + wait
+
+            console.warn(`[Roblox] Presence rate limited. Waiting ${Math.ceil(wait / 1000)} seconds.`)
+
+            presenceBackoffMs = Math.min(
+                presenceBackoffMs * 2,
+                MAX_PRESENCE_BACKOFF
+            )
+
+            return null
+        }
+
+        if (!presenceReq.ok || !Array.isArray(data?.userPresences)) {
+            console.error('[Roblox] Invalid presence response:', presenceReq.status, data)
+            return null
+        }
+
+        presenceBackoffMs = 60_000
+        presenceBackoffUntil = 0
+
+        return data
+
     } catch(err) {
-        console.log(`Error Getting Presence: ${err.message}`)
+        console.error(`Error Getting Presence: ${err.message}`)
+        return null
     }
 }
 
@@ -406,10 +450,10 @@ async function checktrackedUsers() {
             const batch = uniqueusersIds.slice(i, i + 50)
 
             const presenceData = await getPresence(batch)
-
+            //if a batch is rejected, we stop the polling cycle
             if(!presenceData?.userPresences) {
-                console.log('Bad presence response:', presenceData)
-                continue
+                console.log('Presence check failed. Skipping this polling cycle', presenceData)
+                return
             }
 
             presenceData.userPresences.forEach((user) => { //roblox sent an error back
