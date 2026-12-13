@@ -108,7 +108,7 @@ client.on('interactionCreate', async(interaction) => {
     try {
         if(interaction.commandName === 'stalk') {
             try {
-                await interaction.deferReply()
+                await interaction.deferReply({ephemeral: true})
 
                 const targetUsername = interaction.options.getString('username')
                 console.log(targetUsername)
@@ -220,7 +220,7 @@ client.on('interactionCreate', async(interaction) => {
         else if(interaction.commandName === 'peep') {
             try {
 
-                await interaction.deferReply()
+                await interaction.deferReply({ephemeral: true})
 
                 const {data, error} = await supabase
                 .from('tracked-users')
@@ -254,9 +254,7 @@ client.on('interactionCreate', async(interaction) => {
                 if(!interaction.replied) {
                     try {
                         await interaction.editReply({
-                            content: 'Something went wrong running peep',
-                            ephemeral: true
-                        })
+                            content: 'Something went wrong running peep',})
 
                     }catch(replyErr) {
                         console.error('Failed to send peep error reply:', replyErr)
@@ -267,7 +265,7 @@ client.on('interactionCreate', async(interaction) => {
 
         else if (interaction.commandName === 'abort') {
             try {
-                await interaction.deferReply()
+                await interaction.deferReply({ephemeral: true})
 
                 const {error: deleteError} = await supabase
                 .from('tracked-users')
@@ -293,7 +291,7 @@ client.on('interactionCreate', async(interaction) => {
 
         else if (interaction.commandName === 'unstalk') {
             try {
-                await interaction.deferReply()
+                await interaction.deferReply({ephemeral: true})
 
                 const targetUser = interaction.options.getString('username')
                 const targetData = await userNametoID(targetUser)
