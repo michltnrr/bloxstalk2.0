@@ -603,5 +603,38 @@ async function login() {
         setTimeout(login, wait)
     }
 }
+
+async function testRobloxAuth() {
+    const cookie = process.env.ROBLOX_COOKIE;
+
+    const res = await fetch(
+        'https://users.roblox.com/v1/users/authenticated',
+        {
+            headers: {
+                Cookie: `.ROBLOSECURITY=${cookie}`
+            }
+        }
+    );
+
+    console.log('Status:', res.status);
+    console.log('Cookie length:', cookie?.length);
+    console.log('Response:', await res.text());
+}
+
+testRobloxAuth()
+
+console.log('[Cookie Debug]', {
+    exists: Boolean(process.env.ROBLOX_COOKIE),
+    length: process.env.ROBLOX_COOKIE?.length,
+    startsCorrectly: process.env.ROBLOX_COOKIE?.startsWith('_|WARNING:')
+})
+console.log(
+    '[Cookie Prefix]',
+    JSON.stringify(process.env.ROBLOX_COOKIE.slice(0, 2))
+)
+console.log(
+    '[ENV COOKIE PREFIX]',
+    JSON.stringify(process.env.ROBLOX_COOKIE.slice(0, 2))
+)
  
 login()
