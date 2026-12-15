@@ -344,7 +344,7 @@ async function userNametoID(username) {
             method: 'POST',
             headers: {
                 "Content-Type" : 'application/json',
-                "Cookie" : `.ROBLOXSECURITY=${process.env.ROBLOX_COOKIE}`
+                "Cookie" : `.ROBLOSECURITY=${process.env.ROBLOX_COOKIE}`
             },
             body: JSON.stringify({
                 usernames: [username] 
@@ -372,7 +372,7 @@ async function getPresence(userIds) {
             method: 'POST',
             headers: {
                 "Content-Type": "application/json",
-                "Cookie": `.ROBLOXSECURITY=${process.env.ROBLOX_COOKIE}`
+                "Cookie": `.ROBLOSECURITY=${process.env.ROBLOX_COOKIE}`
             },
             body: JSON.stringify({
                 userIds: userIds
