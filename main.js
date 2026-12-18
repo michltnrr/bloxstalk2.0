@@ -56,6 +56,64 @@ const cooldowns = {
     abort: 10
 }
 
+const PRESENCE_DM = {
+    online: {
+        text: usernames => `👨🏾‍💻 Your friend(s) just logged on!\n •${usernames.join('\n• ')}`,
+        title: "Open roblox",
+        description: "🎅☃️Your friend(s) are online! no game detected yet. We'll keep an eye out🎄❄️",
+        url: () => 'https://roblox.com/home',
+        color: parseInt('176B45', 16),
+    },
+    
+    ingame: {
+        text: players => `🎮 Your friend(s) online in a game!\n •${players.map( player => typeof player === 'string' ? player: player.username).join('\n• ')}`,
+        title: "Join your friend(s)!",
+        description: '🎅☃️ Click the link above to join your friend(s) 🎄❄️"',
+        url: (placeId, gameId) => `https://www.roblox.com/games/start?placeId=${placeId}&gameInstanceId=${gameId}`,
+        color: parseInt('A8323E', 16),
+    }
+}
+
+function createPresenceDM(online, ingame) {
+    let text = ""
+    const embeds  = []
+
+    if (ingame.length > 0) {
+        text += PRESENCE_DM.ingame.text(ingame) + '\n\n'
+
+         for (const friend of ingame) {
+            embeds.push({
+                title: `${PRESENCE_DM.ingame.title}`,
+                description: friend.lastLocation || PRESENCE_DM.ingame.description,
+                url: friend.placeId && friend.gameId
+                    ? PRESENCE_DM.ingame.url(friend.placeId, friend.gameId)
+                    : undefined,
+                color: PRESENCE_DM.ingame.color
+            })
+        }
+    }
+
+    if (online.length > 0) {
+        text += PRESENCE_DM.online.text(online) + '\n\n'
+
+        embeds.push({
+            title: PRESENCE_DM.online.title,
+            description: PRESENCE_DM.online.description,
+            url: PRESENCE_DM.online.url(),
+            color: PRESENCE_DM.online.color
+        })
+    }
+
+    const message = ingame.length > 0
+        ? PRESENCE_DM.ingame
+        : PRESENCE_DM.online
+
+    return {
+        content: text.trim(),
+        embeds
+    }
+}
+
 client.once(`ready`, () => {
     console.log(`Logged in as ${client.user.tag}`)
 
@@ -132,14 +190,16 @@ client.on('interactionCreate', async(interaction) => {
                 if(!targetpresenceData?.userPresences?.length) {
                     return await interaction.editReply('Roblox presence is temporarily unavailable. Please try again later')
                 }
-                const targetPresence = targetpresenceData.userPresences[0].userPresenceType
+                //general target presence data, not the actual presencetype value
+                const targetPresenceDataUser = targetpresenceData.userPresences[0]
+                const targetPresence = targetPresenceDataUser.userPresenceType
                 
                 console.log(targetpresenceData)
                 console.log(`target online status number: ${targetPresence}`)
 
                 //duplicate check before insert (see if users is alrdy trckn trgt)
                 const {data, error} = await supabase
-                .from('tracked-users')
+                .from('test-users')
                 .select()
                 .eq('discord_user_id', userDiscordId)
                 .eq('tracked_user_id', Number(targetUserid))
@@ -155,7 +215,7 @@ client.on('interactionCreate', async(interaction) => {
                 }
 
                 const {error: insertError} = await supabase
-                .from('tracked-users')
+                .from('test-users')
                 .insert({
                     discord_user_id: userDiscordId,
                     tracked_user_id: Number(targetUserid),
@@ -173,31 +233,26 @@ client.on('interactionCreate', async(interaction) => {
                 if (targetPresence === 1 || targetPresence === 2) {
                 const discordUser = await client.users.fetch(userDiscordId)
 
-                let text
+                const canJoin = targetPresenceDataUser.placeId && targetPresenceDataUser.gameId
 
-                if (targetPresence === 2) {
-                    text = `🎮 ${targetUsername} is currently online and in game!`
-                } else {
-                    text = `👨🏾‍💻 ${targetUsername} is currently online!`
-                }
-
+                 const text = createPresenceDM(
+                        targetPresence === 1 || !canJoin ? [targetUsername] : [],
+                        targetPresence === 2 && canJoin
+                            ? [{
+                                username: targetUsername,
+                                placeId: targetPresenceDataUser.placeId,
+                                gameId: targetPresenceDataUser.gameId,
+                                lastLocation: targetPresenceDataUser.lastLocation
+                            }]
+                            : []
+                        )
                 try {
-                    await discordUser.send({
-                        content: text,
-                        embeds: [
-                            {
-                                title: "Join your friend!",
-                                description: 'Click the link above to join your friend',
-                                url: 'https://roblox.com/home',
-                            }
-                        ]
-                    })
-
+                    await discordUser.send(text)
                 } catch(dmErr) {
                     console.log(`Stalk DM to ${userDiscordId} failed:`, dmErr.code, dmErr.message)
                 }
 
-                }
+            }
                 
                 if(targetUsername !== targetUserDisplayName) 
                     await interaction.editReply(`${targetUsername} (${targetUserDisplayName}) is now being stalked, We'll let you know when they're online.`)
@@ -223,7 +278,7 @@ client.on('interactionCreate', async(interaction) => {
                 await interaction.deferReply({ephemeral: true})
 
                 const {data, error} = await supabase
-                .from('tracked-users')
+                .from('test-users')
                 .select()
                 .eq('discord_user_id',  userDiscordId)
 
@@ -268,7 +323,7 @@ client.on('interactionCreate', async(interaction) => {
                 await interaction.deferReply({ephemeral: true})
 
                 const {error: deleteError} = await supabase
-                .from('tracked-users')
+                .from('test-users')
                 .delete()
                 .in('discord_user_id', [userDiscordId])
 
@@ -303,7 +358,7 @@ client.on('interactionCreate', async(interaction) => {
                 const targetId = targetData.data[0].id
                 
                 const {data, error} = await supabase
-                .from('tracked-users')
+                .from('test-users')
                 .delete()
                 .eq('discord_user_id', userDiscordId)
                 .eq('tracked_user_id', targetId)
@@ -426,7 +481,7 @@ async function checktrackedUsers() {
         const notifications = new Map()
         
         const {data, error} = await supabase
-        .from('tracked-users')    
+        .from('test-users')    
         .select()
 
         
@@ -455,14 +510,16 @@ async function checktrackedUsers() {
             }
 
             presenceData.userPresences.forEach((user) => { //roblox sent an error back
-                presenceMap.set(user.userId, user.userPresenceType)
+                presenceMap.set(user.userId, user)
             })
         }
 
 
         for(const trackedUser of data) {
             const oldStatus = trackedUser.online_status
-            const newStatus = presenceMap.get(trackedUser.tracked_user_id)
+
+            const presence = presenceMap.get(trackedUser.tracked_user_id)
+            const newStatus = presence?.userPresenceType
 
             // console.log(`${trackedUser.roblox_username}: DB= ${oldStatus}, Roblox=${newStatus}`)
 
@@ -475,26 +532,55 @@ async function checktrackedUsers() {
                 continue
             }
             
-            if(oldStatus === 0 && (newStatus === 1 || newStatus === 2)){
-
-                if(!notifications.has(trackedUser.discord_user_id)) {
+            if (oldStatus === 0 && (newStatus === 1 || newStatus === 2)) {
+                if (!notifications.has(trackedUser.discord_user_id)) {
                     notifications.set(trackedUser.discord_user_id, {
-                        online:[],
+                        online: [],
                         ingame: []
                     })
                 }
-                const userNotifications = notifications.get(trackedUser.discord_user_id)
 
-                if(newStatus === 1) {
+                const userNotifications = notifications.get(trackedUser.discord_user_id)
+                const canJoin = presence.placeId && presence.gameId
+
+                if (newStatus === 1 || (newStatus === 2 && !canJoin)) {
                     userNotifications.online.push(trackedUser.roblox_username)
                 }
-                
-                else if(newStatus === 2) {
-                    userNotifications.ingame.push(trackedUser.roblox_username)
+
+                else if (newStatus === 2 && canJoin) {
+                    userNotifications.ingame.push({
+                        username: trackedUser.roblox_username,
+                        placeId: presence.placeId,
+                        gameId: presence.gameId,
+                        lastLocation: presence.lastLocation
+                    })
                 }
+        }
+
+        // Friend transitions from online to in-game
+        else if (oldStatus === 1 && newStatus === 2) {
+
+            const canJoin = presence.placeId && presence.gameId
+
+            if (canJoin) {
+
+                if (!notifications.has(trackedUser.discord_user_id)) {
+                    notifications.set(trackedUser.discord_user_id, {
+                        online: [],
+                        ingame: []
+                    })
+                }
+
+                notifications.get(trackedUser.discord_user_id).ingame.push({
+                    username: trackedUser.roblox_username,
+                    placeId: presence.placeId,
+                    gameId: presence.gameId,
+                    lastLocation: presence.lastLocation
+                })
             }
+        }
             const {error: updateError} = await supabase
-            .from('tracked-users')
+            .from('test-users')
             .update({
                 online_status: newStatus
             })
@@ -507,38 +593,19 @@ async function checktrackedUsers() {
         
         //send one DM per dc user
         for(const [discordId, users] of notifications) {
-            let text = ""
-
-            if(users.ingame.length > 0) {
-                 text += `🎮 Friend(s) online and in game!\n •${users.ingame.join('\n• ')}\n\n`    
-            }
-
-            if(users.online.length > 0) {
-                text += `👨🏾‍💻 Friend(s) online who just logged on.\n •${users.online.join('\n• ')}\n\n`
-            }
-
+            const message = createPresenceDM(users.online, users.ingame)
             // one failed DM (closed DMs, etc.) must not block everyone else's notifications.
             // we just log and move on; the user's watchlist is left untouched.
-
             try {
                 const discordUser = await client.users.fetch(discordId)
                     
-                await discordUser.send({
-                        content: text,
-                        embeds: [
-                            {
-                                title: "Join your friend(s)!",
-                                description: 'Click the link above to join your friend(s)',
-                                url: 'https://roblox.com/home',
-                            }
-                        ]
-                    })
+                await discordUser.send(message)
 
             }catch(dmErr) {
                 if(dmErr.code === 50278) {
                     //remove users no longer in the server
                     const {error: delError} = await supabase
-                    .from('tracked-users')
+                    .from('test-users')
                     .delete()
                     .eq('discord_user_id', discordId)
         
@@ -603,38 +670,4 @@ async function login() {
         setTimeout(login, wait)
     }
 }
-
-async function testRobloxAuth() {
-    const cookie = process.env.ROBLOX_COOKIE;
-
-    const res = await fetch(
-        'https://users.roblox.com/v1/users/authenticated',
-        {
-            headers: {
-                Cookie: `.ROBLOSECURITY=${cookie}`
-            }
-        }
-    );
-
-    console.log('Status:', res.status);
-    console.log('Cookie length:', cookie?.length);
-    console.log('Response:', await res.text());
-}
-
-testRobloxAuth()
-
-console.log('[Cookie Debug]', {
-    exists: Boolean(process.env.ROBLOX_COOKIE),
-    length: process.env.ROBLOX_COOKIE?.length,
-    startsCorrectly: process.env.ROBLOX_COOKIE?.startsWith('_|WARNING:')
-})
-console.log(
-    '[Cookie Prefix]',
-    JSON.stringify(process.env.ROBLOX_COOKIE.slice(0, 2))
-)
-console.log(
-    '[ENV COOKIE PREFIX]',
-    JSON.stringify(process.env.ROBLOX_COOKIE.slice(0, 2))
-)
- 
 login()
