@@ -199,7 +199,7 @@ client.on('interactionCreate', async(interaction) => {
 
                 //duplicate check before insert (see if users is alrdy trckn trgt)
                 const {data, error} = await supabase
-                .from('test-users')
+                .from('tracked-users')
                 .select()
                 .eq('discord_user_id', userDiscordId)
                 .eq('tracked_user_id', Number(targetUserid))
@@ -215,7 +215,7 @@ client.on('interactionCreate', async(interaction) => {
                 }
 
                 const {error: insertError} = await supabase
-                .from('test-users')
+                .from('tracked-users')
                 .insert({
                     discord_user_id: userDiscordId,
                     tracked_user_id: Number(targetUserid),
@@ -278,7 +278,7 @@ client.on('interactionCreate', async(interaction) => {
                 await interaction.deferReply({ephemeral: true})
 
                 const {data, error} = await supabase
-                .from('test-users')
+                .from('tracked-users')
                 .select()
                 .eq('discord_user_id',  userDiscordId)
 
@@ -323,7 +323,7 @@ client.on('interactionCreate', async(interaction) => {
                 await interaction.deferReply({ephemeral: true})
 
                 const {error: deleteError} = await supabase
-                .from('test-users')
+                .from('tracked-users')
                 .delete()
                 .in('discord_user_id', [userDiscordId])
 
@@ -358,7 +358,7 @@ client.on('interactionCreate', async(interaction) => {
                 const targetId = targetData.data[0].id
                 
                 const {data, error} = await supabase
-                .from('test-users')
+                .from('tracked-users')
                 .delete()
                 .eq('discord_user_id', userDiscordId)
                 .eq('tracked_user_id', targetId)
@@ -481,7 +481,7 @@ async function checktrackedUsers() {
         const notifications = new Map()
         
         const {data, error} = await supabase
-        .from('test-users')    
+        .from('tracked-users')    
         .select()
 
         
@@ -580,7 +580,7 @@ async function checktrackedUsers() {
             }
         }
             const {error: updateError} = await supabase
-            .from('test-users')
+            .from('tracked-users')
             .update({
                 online_status: newStatus
             })
@@ -605,7 +605,7 @@ async function checktrackedUsers() {
                 if(dmErr.code === 50278) {
                     //remove users no longer in the server
                     const {error: delError} = await supabase
-                    .from('test-users')
+                    .from('tracked-users')
                     .delete()
                     .eq('discord_user_id', discordId)
         
