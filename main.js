@@ -33,7 +33,7 @@ client.rest.on('rateLimited', info => console.log('[REST rate limited]', {
     retryAfter: info.retryAfter
 }))
 
-client.rest.on('response', (req, res) => console.log('[REST]', req.method, req.path, res.status))
+client.rest.on('response', (req, res) => console.log('[REST]', req.method, res.status))
 
 client.cooldowns = new Collection()
 
